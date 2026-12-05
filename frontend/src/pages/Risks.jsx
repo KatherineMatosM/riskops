@@ -5,6 +5,7 @@ import { useRisks } from "../hooks/useRisks";
 import { useAuth } from "../hooks/useAuth";
 import RiskFilters from "../components/risks/RiskFilters";
 import RiskTable from "../components/risks/RiskTable";
+import RiskDeleteDialog from "../components/risks/RiskDeleteDialog";
 import Pagination from "../components/common/Pagination";
 import LoadingState from "../components/common/LoadingState";
 import ErrorState from "../components/common/ErrorState";
@@ -36,9 +37,21 @@ export default function Risks() {
   }
   const [categories, setCategories] = useState([]);
   const [categoryError, setCategoryError] = useState(null);
-  const { risks, pagination, loading, error } = useRisks(filters);
+  const { risks, pagination, loading, error, refresh } = useRisks(filters);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteSuccess, setDeleteSuccess] = useState(null);
   const { hasRole } = useAuth();
   const navigate = useNavigate();
+
+  async function handleDeleted(risk) {
+    setDeleteTarget(null);
+    setDeleteSuccess(`El riesgo «${risk.title}» se eliminó correctamente.`);
+    if (risks.length === 1 && pagination.page > 1) {
+      setFilters((previous) => ({ ...previous, page: pagination.page - 1 }));
+    } else {
+      await refresh();
+    }
+  }
 
   useEffect(() => {
     riskCategoryService.listCategories().then(setCategories).catch(() => setCategoryError("No se pudieron cargar las categorías del filtro."));
@@ -69,6 +82,7 @@ export default function Risks() {
       </div>}
       <RiskFilters filters={filters} onChange={setFilters} categories={categories} />
       <Alert type="error" message={categoryError} />
+      <Alert type="success" message={deleteSuccess} />
 
       <div className="card table-card">
         <div className="table-toolbar">
@@ -78,7 +92,7 @@ export default function Risks() {
         {loading && <LoadingState variant="table" rows={5} columns={5} />}
         {error && <ErrorState />}
         {!loading && !error && risks.length === 0 && <EmptyState message="No se encontraron riesgos con los filtros seleccionados." />}
-        {!loading && !error && risks.length > 0 && <RiskTable risks={risks} />}
+        {!loading && !error && risks.length > 0 && <RiskTable risks={risks} onDelete={(risk) => { setDeleteSuccess(null); setDeleteTarget(risk); }} />}
 
         <Pagination
           page={pagination.page}
@@ -86,6 +100,7 @@ export default function Risks() {
           onPageChange={(page) => setFilters((prev) => ({ ...prev, page }))}
         />
       </div>
+      <RiskDeleteDialog risk={deleteTarget} onClose={() => setDeleteTarget(null)} onDeleted={handleDeleted} />
     </div>
   );
 }

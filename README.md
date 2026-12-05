@@ -3,6 +3,15 @@
 Sistema web para registrar, evaluar, clasificar, priorizar, mitigar y
 monitorear riesgos operacionales de una organizacion.
 
+## Gestión de riesgos, mitigaciones y reportes
+
+- **Mitigaciones** muestra todos los planes al entrar, con el riesgo asociado, responsable, estado, progreso y fecha límite. Los pendientes aparecen primero, ordenados por vencimiento. Puedes buscar, filtrar y cambiar el orden.
+- **Nuevo plan** permite elegir el riesgo y crear la mitigación directamente en el módulo. El acceso **Gestionar** desde un riesgo conserva ese riesgo como filtro.
+- **Eliminar riesgo** está disponible para administradores y gestores de riesgos, desde el listado o el detalle. Solicita confirmación y elimina también sus evaluaciones, planes, acciones e historial asociados.
+- **Reportes** permite generar y descargar en TXT los reportes de riesgos, mitigaciones y riesgos críticos. La descarga usa los datos de la última generación y conserva los caracteres españoles en UTF-8.
+
+La consulta general de planes está disponible mediante `GET /api/v1/mitigation-plans`, con autenticación. Incluye los títulos de los riesgos y los nombres de sus responsables.
+
 ## Stack
 
 - **Frontend:** React (JavaScript) + React Router + Axios + Recharts

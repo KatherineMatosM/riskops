@@ -42,6 +42,7 @@ async function run() {
   assert.equal((await health.json()).status, 'ok');
   checks++;
   await request('/risks', {status: 401});
+  await request('/mitigation-plans', {status: 401});
 
   const admin = await login('ci-admin@example.com', 'RiskOps-CI-admin!2026');
   const adminToken = admin.access_token;
@@ -107,6 +108,11 @@ async function run() {
     title: `Plan CI ${suffix}`, responsible_user_id: actors.ANALYST.user.id,
     start_date: '2000-01-01', due_date: '2000-01-02',
   }});
+  const allPlans = await request('/mitigation-plans', {token: viewer});
+  const listedPlan = allPlans.find(item => item.id === plan.id);
+  assert.ok(listedPlan, 'The general mitigation module does not include the new plan');
+  assert.equal(listedPlan.risk_title, risk.title);
+  assert.equal(listedPlan.responsible_name, actors.ANALYST.user.full_name);
   assert.equal((await request('/dashboard/summary', {token: analyst})).overdue_mitigation_plans, 1);
   const graph = await request('/dashboard/mitigations-by-status', {token: analyst});
   assert.equal(graph.find(point => point.label === 'OVERDUE').value, 1);

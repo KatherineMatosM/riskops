@@ -3,7 +3,7 @@ import { AlertCircle, Loader2, Plus } from "lucide-react";
 import FieldError from "../common/FieldError";
 import { getErrorMessage, getFieldErrors } from "../../utils/apiErrors";
 
-export default function MitigationPlanForm({ users, onSubmit, submitLabel = "Crear plan", usersLoading = false }) {
+export default function MitigationPlanForm({ users, onSubmit, submitLabel = "Crear plan", usersLoading = false, risks = [], selectedRiskId = "", onRiskChange, risksLoading = false }) {
   const [values, setValues] = useState({
     title: "", description: "", responsible_user_id: "", start_date: "", due_date: "",
   });
@@ -46,6 +46,7 @@ export default function MitigationPlanForm({ users, onSubmit, submitLabel = "Cre
     e.preventDefault();
     setError(null);
     const nextErrors = {};
+    if (onRiskChange && !risks.some((risk) => String(risk.id) === String(selectedRiskId))) nextErrors.risk_id = "Selecciona un riesgo.";
     if (!values.title) nextErrors.title = "Ingresa un título para el plan.";
     if (!values.responsible_user_id) nextErrors.responsible_user_id = "Selecciona un responsable.";
     if (!values.start_date) nextErrors.start_date = "Selecciona la fecha de inicio.";
@@ -79,6 +80,22 @@ export default function MitigationPlanForm({ users, onSubmit, submitLabel = "Cre
 
   return (
     <form className="app-form mitigation-plan-form" onSubmit={handleSubmit} aria-busy={submitting}>
+      {onRiskChange && (
+        <div className="form-field">
+          <label htmlFor={`${formId}-risk_id`}>
+            Riesgo asociado
+            <select {...fieldProps("risk_id")} value={selectedRiskId} disabled={risksLoading || submitting} onChange={(e) => {
+              onRiskChange(e.target.value);
+              setFieldErrors((previous) => ({ ...previous, risk_id: undefined }));
+            }}>
+              <option value="">{risksLoading ? "Cargando riesgos..." : "Selecciona un riesgo"}</option>
+              {risks.map((risk) => <option key={risk.id} value={risk.id}>{risk.title}</option>)}
+            </select>
+          </label>
+          <FieldError id={`${formId}-risk_id-error`}>{fieldErrors.risk_id}</FieldError>
+        </div>
+      )}
+
       {error && (
         <div className="alert alert-error" role="alert">
           <AlertCircle size={16} />
@@ -129,7 +146,7 @@ export default function MitigationPlanForm({ users, onSubmit, submitLabel = "Cre
         </div>
       </div>
 
-      <div className="form-actions"><button type="submit" className="primary-button button-with-icon" disabled={submitting || usersLoading}>{submitting ? <Loader2 size={18} className="spin" /> : <Plus size={18} />}{submitting ? "Guardando..." : submitLabel}</button></div>
+      <div className="form-actions"><button type="submit" className="primary-button button-with-icon" disabled={submitting || usersLoading || risksLoading}>{submitting ? <Loader2 size={18} className="spin" /> : <Plus size={18} />}{submitting ? "Guardando..." : submitLabel}</button></div>
     </form>
   );
 }

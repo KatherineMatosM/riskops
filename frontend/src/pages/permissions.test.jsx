@@ -1,3 +1,4 @@
+import { act } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import Users from "./Users";
@@ -19,6 +20,7 @@ beforeEach(() => {
   userService.listUsers.mockResolvedValue([]);
   userService.listAssignees.mockResolvedValue([{ id: 4, full_name: "Analista responsable" }]);
   riskService.getRisk.mockResolvedValue({ id: 9, title: "Riesgo" });
+  riskService.listRisks.mockResolvedValue({ items: [{ id: 9, title: "Riesgo" }], total_pages: 1 });
   useMitigations.mockReturnValue({ plans: [], loading: false, error: null, refresh: jest.fn() });
 });
 
@@ -38,7 +40,8 @@ test.each(["ADMIN", "RISK_MANAGER", "ANALYST"])("%s can select an assignee throu
   const { container } = await render(screen(role, <Mitigations />));
   expect(userService.listAssignees).toHaveBeenCalledTimes(1);
   expect(userService.listUsers).not.toHaveBeenCalled();
-  const select = container.querySelector('[name="responsible_user_id"]');
+  await act(async () => { [...container.querySelectorAll("button")].find((button) => button.textContent.includes("Nuevo plan")).click(); });
+  const select = document.querySelector('[role="dialog"] [name="responsible_user_id"]');
   expect([...select.options].map((option) => [option.value, option.textContent])).toContainEqual(["4", "Analista responsable"]);
 });
 

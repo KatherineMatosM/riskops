@@ -5,6 +5,10 @@ from app.utils.response_helper import success_response
 from app.models.user import User
 
 
+def list_all_plans(db: Session):
+    return success_response(MitigationPlanService(db).list_all())
+
+
 def list_plans_by_risk(risk_id: int, db: Session):
     return success_response(MitigationPlanService(db).list_by_risk(risk_id))
 

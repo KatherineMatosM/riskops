@@ -36,13 +36,15 @@ test("an older request failure does not stop a newer search's loading state", as
   expect(state.risks[0].title).toBe("Actual");
 });
 
-test("removing a risk clears plans, finishes loading, and discards its pending response", async () => {
-  const pending = deferred();
+test("switching to all plans discards the old risk response", async () => {
+  const pending = deferred(), global = deferred();
   planService.listPlansByRisk.mockReturnValue(pending.promise);
+  planService.listPlans.mockReturnValue(global.promise);
   const view = await render(<PlansProbe riskId="1" />);
   await view.rerender(<PlansProbe riskId={null} />);
-  expect(state.loading).toBe(false);
-  expect(state.plans).toEqual([]);
+  expect(state.loading).toBe(true);
+  await act(async () => { global.resolve([{ id: 8 }]); });
   await act(async () => { pending.resolve([{ id: 4 }]); });
-  expect(state.plans).toEqual([]);
+  expect(state.plans).toEqual([{ id: 8 }]);
+  expect(state.loading).toBe(false);
 });

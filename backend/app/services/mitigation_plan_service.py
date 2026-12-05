@@ -7,7 +7,7 @@ from app.repositories.risk_repository import RiskRepository
 from app.repositories.risk_history_repository import RiskHistoryRepository
 from app.repositories.user_repository import UserRepository
 from app.utils.exceptions import NotFoundError, ValidationAppError
-from app.schemas.mitigation_plan_schema import MitigationPlanCreateRequest, MitigationPlanUpdateRequest, MitigationPlanOut
+from app.schemas.mitigation_plan_schema import MitigationPlanCreateRequest, MitigationPlanUpdateRequest, MitigationPlanOut, MitigationPlanListOut
 from app.utils.validation_errors import body_field_error
 
 VALID_STATUSES = ["PLANNED", "IN_PROGRESS", "COMPLETED", "CANCELLED", "OVERDUE"]
@@ -23,6 +23,16 @@ class MitigationPlanService:
 
     def list_by_risk(self, risk_id: int) -> list[MitigationPlanOut]:
         return [MitigationPlanOut.model_validate(p) for p in self.repo.list_by_risk(risk_id)]
+
+    def list_all(self) -> list[MitigationPlanListOut]:
+        return [
+            MitigationPlanListOut(
+                **MitigationPlanOut.model_validate(plan).model_dump(),
+                risk_title=risk_title,
+                responsible_name=responsible_name,
+            )
+            for plan, risk_title, responsible_name in self.repo.list_with_context()
+        ]
 
     def get_plan(self, plan_id: int) -> MitigationPlanOut:
         plan = self.repo.get_by_id(plan_id)

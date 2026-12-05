@@ -11,6 +11,11 @@ from app.models.user import User
 router = APIRouter(tags=["Mitigation Plans"])
 
 
+@router.get("/mitigation-plans", dependencies=[Depends(get_current_user)])
+def list_all_plans(db: Session = Depends(get_db)):
+    return mitigation_plan_controller.list_all_plans(db)
+
+
 @router.get("/risks/{risk_id}/mitigation-plans")
 def list_plans_by_risk(risk_id: int, db: Session = Depends(get_db)):
     return mitigation_plan_controller.list_plans_by_risk(risk_id, db)

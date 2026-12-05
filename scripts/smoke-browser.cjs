@@ -8,7 +8,7 @@ const API = (process.env.SMOKE_API_URL || 'http://localhost:18000/api/v1').repla
 const WEB = (process.env.SMOKE_WEB_URL || 'http://localhost:13000').replace(/\/$/, '');
 const PASSWORD = 'Password-CI!2026', suffix = Date.now().toString(36);
 const issues = [], active = new Set(), pending = new Map(), requestMethods = new Map(), expectedResponses = [], riskIds = [], userIds = [];
-let chrome, socket, profile, report, sequence = 0, adminToken, checks = 0, passwordValidationRegressions = 0, lastNetwork = 0, launchFailed = false;
+let chrome, socket, profile, report, sequence = 0, adminToken, checks = 0, passwordValidationRegressions = 0, lastNetwork = 0, launchFailed = false, downloadsChecked = 0, deletionsChecked = 0;
 const pause = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
 const chromeRunning = () => chrome && chrome.exitCode === null && chrome.signalCode === null;
 
@@ -122,7 +122,7 @@ async function fill(selector, value) {
   await evaluate((css, next) => {
     const input = document.querySelector(css);
     if (!input) throw Error('Input missing');
-    const prototype = input.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    const prototype = input.tagName === 'SELECT' ? HTMLSelectElement.prototype : input.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(prototype, 'value').set.call(input, String(next));
     input.dispatchEvent(new Event('input', {bubbles: true})); input.dispatchEvent(new Event('change', {bubbles: true}));
   }, selector, value);
@@ -139,6 +139,24 @@ async function login(email, password = PASSWORD) {
   assert.equal(await evaluate(() => location.pathname), '/dashboard', 'UI login did not reach dashboard');
 }
 async function viewport(width) { await send('Emulation.setDeviceMetricsOverride', {width, height: 1000, deviceScaleFactor: 1, mobile: width < 500}); }
+
+async function downloadReport(index, expectedText) {
+  const directory = path.join(profile, 'downloads');
+  await fs.mkdir(directory, {recursive: true});
+  await send('Browser.setDownloadBehavior', {behavior: 'allow', downloadPath: directory});
+  const existing = new Set(await fs.readdir(directory));
+  await evaluate(i => document.querySelectorAll('.reports-page button[aria-label^="Descargar reporte"]')[i].click(), index);
+  let filename;
+  await until(async () => {
+    filename = (await fs.readdir(directory)).find(name => name.endsWith('.txt') && !existing.has(name));
+    return Boolean(filename);
+  }, 'Report TXT download');
+  const content = await fs.readFile(path.join(directory, filename));
+  assert.deepEqual([...content.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'TXT does not preserve UTF-8 Spanish characters');
+  assert.ok(content.toString('utf8').includes(expectedText), 'Downloaded TXT is missing its report content');
+  assert.match(content.toString('utf8'), /Total de registros: \d+/);
+  downloadsChecked++; checks++;
+}
 
 async function run() {
   assert.equal(process.env.SMOKE_ALLOW_WRITES, 'true', 'Browser smoke requires SMOKE_ALLOW_WRITES=true for the disposable stack.');
@@ -203,6 +221,9 @@ async function run() {
     await until(() => evaluate(i => document.querySelectorAll('.reports-page .card-actions button')[i].textContent.includes('Actualizar reporte'), index), 'Report generation');
     await ready('.reports-page');
   }
+  await downloadReport(0, title);
+  await downloadReport(1, 'Reporte de mitigaciones');
+  await downloadReport(2, title);
   await go('/users', '.users-page');
   await evaluate(() => [...document.querySelectorAll('.users-page button')].find(button => button.textContent.includes('Nuevo usuario')).click());
   await until(() => evaluate(() => Boolean(document.querySelector('[role="dialog"]')) && document.activeElement.id === 'new-user-full-name'), 'User dialog opens and focuses its first field');
@@ -215,20 +236,56 @@ async function run() {
   assert.equal(await evaluate(() => new URLSearchParams(location.search).get('probability')), '5');
   assert.equal(await evaluate(() => new URLSearchParams(location.search).get('impact')), '5');
   assert.equal(await evaluate(expected => { const rows = [...document.querySelectorAll('.risks-page tbody tr')]; return rows.length === 1 && rows[0].textContent.includes(expected); }, title), true, 'Matrix filter displayed unrelated risks');
-  await login(actors.ANALYST.email); await go(`/mitigations?risk_id=${risk.id}`, '.mitigations-page');
-  await until(() => evaluate(() => { const select = document.querySelector('.mitigation-plan-form select'); return select && !select.disabled && select.options.length > 1; }), 'Analyst assignees load');
+  await login(actors.ANALYST.email); await go('/mitigations', '.mitigations-page');
+  await evaluate(() => [...document.querySelectorAll('.mitigations-page button')].find(button => button.textContent.includes('Nuevo plan')).click());
+  await until(() => evaluate(() => { const select = document.querySelector('.mitigation-plan-form select[name="responsible_user_id"]'); return select && !select.disabled && select.options.length > 1; }), 'Analyst assignees load');
   const planTitle = `Plan navegador ${suffix}`;
-  for (const [name, value] of Object.entries({title: planTitle, responsible_user_id: actors.ANALYST.id, start_date: '2030-01-01', due_date: '2030-01-02'})) await fill(`.mitigation-plan-form [name="${name}"]`, value);
+  for (const [name, value] of Object.entries({risk_id: risk.id, title: planTitle, responsible_user_id: actors.ANALYST.id, start_date: '2030-01-01', due_date: '2030-01-02'})) await fill(`.mitigation-plan-form [name="${name}"]`, value);
   await click('.mitigation-plan-form button[type="submit"]');
   await until(() => evaluate(expected => Boolean(document.querySelector('.mitigations-page tbody')?.textContent.includes(expected)), planTitle), 'Analyst creates a plan through the UI');
   await ready('.mitigations-page');
   assert.ok((await api(`/risks/${risk.id}/mitigation-plans`)).some(plan => plan.title === planTitle && plan.responsible_user_id === actors.ANALYST.id));
+  await go(`/mitigations?risk_id=${risk.id}`, '.mitigations-page');
+  assert.equal(await evaluate(() => document.querySelector('[aria-label="Riesgo asociado"]').value), String(risk.id));
+  assert.equal(await evaluate(expected => document.querySelector('.mitigations-page tbody').textContent.includes(expected), planTitle), true);
+  await viewport(390);
+  assert.equal(await evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2), true, 'Mitigation table overflows the mobile viewport');
+  await viewport(1440); await go('/reports', '.reports-page');
+  await evaluate(() => document.querySelectorAll('.reports-page .card-actions button')[1].click());
+  await until(() => evaluate(() => document.querySelectorAll('.reports-page .card-actions button')[1].textContent.includes('Actualizar reporte')), 'Mitigation report generation');
+  await ready('.reports-page');
+  await downloadReport(0, planTitle);
   await login(actors.RISK_MANAGER.email); await go('/users', '.users-page');
   assert.equal(await evaluate(() => [...document.querySelectorAll('.users-page button')].some(button => button.textContent.includes('Nuevo usuario'))), false, 'Manager sees an unauthorized create-user action');
+  await login('ci-admin@example.com', 'RiskOps-CI-admin!2026');
+  await go(`/risks/${control.id}`, '.risk-detail-page');
+  await click('.risk-detail-page button[title="Eliminar riesgo"]');
+  await until(() => evaluate(() => Boolean(document.querySelector('[role="dialog"]'))), 'Deletion confirmation opens');
+  assert.equal(await evaluate(expected => document.querySelector('[role="dialog"]').textContent.includes(expected), control.title), true, 'Deletion confirmation omits the risk name');
+  await evaluate(() => [...document.querySelectorAll('[role="dialog"] button')].find(button => button.textContent === 'Cancelar').click());
+  await until(() => evaluate(() => !document.querySelector('[role="dialog"]')), 'Deletion cancellation');
+  assert.equal((await api(`/risks/${control.id}`)).id, control.id, 'Cancellation deleted the risk');
+  await click('.risk-detail-page button[title="Eliminar riesgo"]');
+  await click('[role="dialog"] .danger-button');
+  await until(() => evaluate(() => location.pathname === '/risks'), 'Deletion returns to risk list');
+  await ready('.risks-page');
+  assert.equal((await fetch(`${API}/risks/${control.id}`, {headers: {Authorization: `Bearer ${adminToken}`}})).status, 404);
+  riskIds.splice(riskIds.indexOf(control.id), 1);deletionsChecked++;checks++;
+  await fill('.risks-page input[type="search"]', title);await ready('.risks-page');
+  await click('.risks-page button[title="Eliminar riesgo"]');
+  await click('[role="dialog"] .danger-button');
+  await until(() => evaluate(() => !document.querySelector('[role="dialog"]')), 'List deletion completes');
+  await ready('.risks-page');
+  assert.equal(await evaluate(expected => [...document.querySelectorAll('.risks-page tbody tr')].some(row => row.textContent.includes(expected)), title), false, 'Deleted risk remains in the list');
+  assert.equal((await fetch(`${API}/risks/${risk.id}`, {headers: {Authorization: `Bearer ${adminToken}`}})).status, 404);
+  assert.equal((await api('/mitigation-plans')).some(plan => plan.risk_id === risk.id), false, 'Deleted risk left its mitigation plan behind');
+  riskIds.splice(riskIds.indexOf(risk.id), 1);deletionsChecked++;checks++;
+  await login(actors.VIEWER.email);await go('/risks', '.risks-page');
+  assert.equal(await evaluate(() => Boolean(document.querySelector('button[title="Eliminar riesgo"]'))), false, 'Viewer sees deletion controls');
   await login(actors.VIEWER.email); await go('/users', '.dashboard-page');
   assert.equal(await evaluate(() => location.pathname), '/dashboard', 'Viewer was not redirected from the user directory');
   assert.equal(issues.length, 0, issues[0] || 'Unexpected browser errors');
-  report = {result: 'passed', checks, routes: routes.length, widths: [1440, 390], passwordValidationRegressions, expectedHTTP: expectedResponses.filter(item => item.consumed).length, runtimeErrors: 0, unexpectedHTTP: 0};
+  report = {result: 'passed', checks, routes: routes.length, widths: [1440, 390], downloadsChecked, deletionsChecked, passwordValidationRegressions, expectedHTTP: expectedResponses.filter(item => item.consumed).length, runtimeErrors: 0, unexpectedHTTP: 0};
 }
 
 async function cleanup() {

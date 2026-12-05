@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useId, useRef } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
-import { Pencil, ShieldAlert, BarChart3, Crosshair, ArrowLeft, ClipboardCheck, History, Loader2 } from "lucide-react";
+import { Pencil, ShieldAlert, BarChart3, Crosshair, ArrowLeft, ClipboardCheck, History, Loader2, Trash2 } from "lucide-react";
 import * as riskService from "../services/riskService";
 import * as evaluationService from "../services/evaluationService";
 import { useMitigations } from "../hooks/useMitigations";
@@ -14,6 +14,7 @@ import EmptyState from "../components/common/EmptyState";
 import StatCard from "../components/dashboard/StatCard";
 import MitigationPlanTable from "../components/mitigations/MitigationPlanTable";
 import RiskLevelBadge from "../components/common/RiskLevelBadge";
+import RiskDeleteDialog from "../components/risks/RiskDeleteDialog";
 import FieldError from "../components/common/FieldError";
 import { getValidationMessage } from "../utils/formValidation";
 import { getErrorMessage, getFieldErrors } from "../utils/apiErrors";
@@ -25,6 +26,7 @@ export default function RiskDetail() {
   const navigate = useNavigate();
   const { hasRole } = useAuth();
   const [risk, setRisk] = useState(null);
+  const [showDelete, setShowDelete] = useState(false);
   const [evaluations, setEvaluations] = useState([]);
   const [probability, setProbability] = useState("");
   const [impact, setImpact] = useState("");
@@ -56,6 +58,7 @@ export default function RiskDetail() {
 
   useEffect(() => {
     setRisk(null);
+    setShowDelete(false);
     setEvaluations([]);
     setProbability("");
     setImpact("");
@@ -103,6 +106,7 @@ export default function RiskDetail() {
   if (!risk) return <LoadingState variant="detail" />;
 
   const canManage = hasRole(ROLES.ADMIN, ROLES.RISK_MANAGER, ROLES.ANALYST);
+  const canDelete = hasRole(ROLES.ADMIN, ROLES.RISK_MANAGER);
 
   return (
     <div className="risk-detail-page">
@@ -111,12 +115,14 @@ export default function RiskDetail() {
         icon={ShieldAlert}
         title={risk.title}
         description="Consulta la información, las evaluaciones y los planes de mitigación del riesgo."
-        actions={canManage && (
+        actions={canManage && (<>
           <button className="secondary-button button-with-icon" onClick={() => navigate(`/risks/${riskId}/edit`)}>
             <Pencil size={17} /> Editar riesgo
           </button>
-        )}
+          {canDelete && <button type="button" className="secondary-button danger-button button-with-icon" title="Eliminar riesgo" onClick={() => setShowDelete(true)}><Trash2 size={17} /> Eliminar riesgo</button>}
+        </>)}
       />
+      <RiskDeleteDialog risk={showDelete ? risk : null} onClose={() => setShowDelete(false)} onDeleted={() => navigate("/risks", { replace: true })} />
       <div className="stats-grid">
         <StatCard icon={ShieldAlert} label="Puntuación del riesgo" value={risk.risk_score ?? "—"} />
         <StatCard icon={BarChart3} label="Probabilidad" value={risk.probability ?? "—"} />

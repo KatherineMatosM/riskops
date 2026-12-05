@@ -1,5 +1,10 @@
 import api from "./api";
 
+export async function listPlans() {
+  const response = await api.get("/mitigation-plans");
+  return response.data.data;
+}
+
 export async function listPlansByRisk(riskId) {
   const response = await api.get(`/risks/${riskId}/mitigation-plans`);
   return response.data.data;

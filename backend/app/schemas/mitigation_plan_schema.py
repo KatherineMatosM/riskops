@@ -18,6 +18,11 @@ class MitigationPlanOut(BaseModel):
     updated_at: datetime
 
 
+class MitigationPlanListOut(MitigationPlanOut):
+    risk_title: str
+    responsible_name: str
+
+
 class MitigationPlanCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: str = Field(min_length=3, max_length=200)

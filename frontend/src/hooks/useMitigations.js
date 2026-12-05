@@ -9,16 +9,12 @@ export function useMitigations(riskId) {
 
   const fetchPlans = useCallback(async () => {
     const version = ++requestVersion.current;
-    if (!riskId) {
-      setPlans([]);
-      setError(null);
-      setLoading(false);
-      return;
-    }
     setLoading(true);
     setError(null);
     try {
-      const data = await mitigationPlanService.listPlansByRisk(riskId);
+      const data = riskId
+        ? await mitigationPlanService.listPlansByRisk(riskId)
+        : await mitigationPlanService.listPlans();
       if (requestVersion.current === version) setPlans(data);
     } catch (err) {
       if (requestVersion.current === version) setError(err);
