@@ -1,34 +1,81 @@
-# RiskOps — Sistema de Evaluacion y Gestion de Riesgos Operacionales
+# RiskOps — Sistema de evaluación y gestión de riesgos operacionales
 
-Sistema web para registrar, evaluar, clasificar, priorizar, mitigar y
-monitorear riesgos operacionales de una organizacion.
+Aplicación web para registrar, evaluar, priorizar y dar seguimiento a los riesgos
+operacionales de una organización, desde su identificación hasta sus planes de
+mitigación.
 
-## Gestión de riesgos, mitigaciones y reportes
+## Funcionalidades
 
-- **Mitigaciones** muestra todos los planes al entrar, con el riesgo asociado, responsable, estado, progreso y fecha límite. Los pendientes aparecen primero, ordenados por vencimiento. Puedes buscar, filtrar y cambiar el orden.
-- **Nuevo plan** permite elegir el riesgo y crear la mitigación directamente en el módulo. El acceso **Gestionar** desde un riesgo conserva ese riesgo como filtro.
-- **Eliminar riesgo** está disponible para administradores y gestores de riesgos, desde el listado o el detalle. Solicita confirmación y elimina también sus evaluaciones, planes, acciones e historial asociados.
-- **Reportes** permite generar y descargar en TXT los reportes de riesgos, mitigaciones y riesgos críticos. La descarga usa los datos de la última generación y conserva los caracteres españoles en UTF-8.
+- **Riesgos:** registro, edición, búsqueda, filtros, asignación de responsables e
+  historial de cambios. La eliminación requiere confirmación, está reservada a
+  administradores y gestores de riesgos, y elimina también las evaluaciones,
+  planes, acciones e historial asociados.
+- **Evaluación y matriz:** probabilidad e impacto de 1 a 5, cálculo del nivel de
+  riesgo y consulta en una matriz de 5 × 5.
+- **Mitigaciones:** planes y acciones con responsable, estado, progreso y fecha
+  límite. El módulo muestra todos los planes, con los pendientes primero y
+  ordenados por vencimiento; permite buscar, filtrar, ordenar y crear un plan
+  eligiendo el riesgo. El acceso **Gestionar** desde un riesgo conserva ese filtro.
+- **Dashboard y análisis:** indicadores, gráficos, tendencias y seguimiento de
+  mitigaciones vencidas.
+- **Reportes:** generación y descarga en TXT de riesgos, mitigaciones y riesgos
+  críticos. La descarga utiliza la última generación y conserva los caracteres
+  españoles en UTF-8.
+- **Usuarios y sesión:** autenticación JWT, permisos por rol, notificaciones y
+  perfil con cambio de contraseña. Los roles son `ADMIN`, `RISK_MANAGER`,
+  `ANALYST` y `VIEWER`.
 
-La consulta general de planes está disponible mediante `GET /api/v1/mitigation-plans`, con autenticación. Incluye los títulos de los riesgos y los nombres de sus responsables.
+## Tecnologías
 
-## Stack
+| Capa | Tecnologías |
+| --- | --- |
+| Frontend | React 18, JavaScript, React Router 6, Axios, Recharts y Lucide |
+| Backend | Python 3.12, FastAPI, SQLAlchemy, Pydantic, PyJWT y bcrypt |
+| Base de datos | Microsoft SQL Server 2022 y ODBC Driver 18 |
+| Migraciones | Alembic |
+| Pruebas | Pytest, Jest y comprobaciones de integración con Node.js y Chrome |
+| Infraestructura | Docker Compose, Nginx y GitHub Actions |
 
-- **Frontend:** React (JavaScript) + React Router + Axios + Recharts
-- **Backend:** Python + FastAPI + SQLAlchemy + Pydantic + PyJWT + bcrypt
-- **Base de datos:** Microsoft SQL Server (driver ODBC 18)
-- **Migraciones:** Alembic
-- **Testing:** Pytest (backend), Jest y utilidades de React (frontend)
-- **DevOps:** Docker, Docker Compose, GitHub Actions
+## Inicio con Docker
 
-## Requisitos
+### 1. Preparar la configuración
 
-- Docker y Docker Compose
-- Node.js 22+ y Python 3.12+ (solo si se ejecuta sin Docker)
+Necesitas Docker con soporte para contenedores Linux y Docker Compose v2.
+Ejecuta los comandos desde la raíz del repositorio.
 
-## Arranque con Docker
+Copia la configuración de ejemplo si todavía no tienes un archivo `.env`:
 
-Copia `.env.example` a `.env` si todavía no existe y configura las credenciales de SQL Server, JWT y el administrador. Desde la raíz del repositorio, para una instalación nueva:
+PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Linux o macOS:
+
+```sh
+cp .env.example .env
+```
+
+Edita `.env` antes de iniciar:
+
+| Variables | Uso |
+| --- | --- |
+| `MSSQL_SA_PASSWORD` | Contraseña de SQL Server; Compose también la utiliza como `DB_PASSWORD` del backend. |
+| `DB_NAME`, `DB_USER` | Nombre de la base de datos y usuario de conexión; el ejemplo usa `sa`. |
+| `SECRET_KEY`, `JWT_SECRET_KEY`, `JWT_EXPIRE_MINUTES` | Configuración de secretos y duración del token en minutos. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_FULL_NAME` | Cuenta de administrador que crea la inicialización. |
+| `CORS_ORIGINS` | Orígenes permitidos, separados por comas; por defecto, `http://localhost:3000`. |
+| `REACT_APP_API_URL` | URL de la API para el frontend; en Docker, `/api/v1`. |
+| `AUTO_CREATE_TABLES` | Mantén `false` para administrar el esquema mediante Alembic. |
+
+Sustituye los secretos y contraseñas de ejemplo. SQL Server requiere una
+contraseña que cumpla su política de complejidad. El archivo `.env` está excluido
+del control de versiones.
+
+### 2. Construir e inicializar
+
+Para una instalación nueva:
 
 ```sh
 docker compose build
@@ -37,19 +84,134 @@ docker compose run --rm backend python -m app.database.bootstrap
 docker compose up -d
 ```
 
-La interfaz queda en `http://localhost:3000` y la API en `http://localhost:8000/api/v1`. El bootstrap crea la base de datos si falta, aplica Alembic y carga roles, categorías y administrador. No se ejecuta automáticamente al iniciar la API ni reemplaza el historial de una base creada anteriormente con `create_all`.
+El bootstrap espera la conexión, crea la base de datos si falta, aplica las
+migraciones de Alembic y carga roles, categorías y administrador. Se ejecuta
+explícitamente: iniciar la API no aplica las migraciones ni carga esos datos.
 
-La imagen del frontend usa `/api/v1` y Nginx reenvía esas solicitudes al backend. Si configuras otra `REACT_APP_API_URL`, se aplica durante la compilación: reconstruye la imagen para cambiarla. La navegación directa a rutas de React conserva el fallback a `index.html`.
+El comando admite bases nuevas o ya versionadas con Alembic. Para una base
+anterior creada con `create_all`, consulta la
+[documentación del backend](backend/README.md) antes de ejecutarlo; no convierte
+automáticamente su historial de migraciones.
 
-Si `REACT_APP_API_URL` contiene solo el origen, como `http://localhost:8000`, el cliente completa `/api/v1`. Las rutas explícitas, como `/api/v1` o un prefijo de un proxy, se conservan.
+### 3. Acceder
 
-Consulta [las pruebas aisladas y los contratos del backend](backend/README.md) para desarrollo y validación.
+| Servicio | URL |
+| --- | --- |
+| Aplicación | [http://localhost:3000](http://localhost:3000) |
+| Inicio de sesión | [http://localhost:3000/login](http://localhost:3000/login) |
+| API REST | [http://localhost:8000/api/v1](http://localhost:8000/api/v1) (prefijo de las rutas) |
+| Swagger UI | [http://localhost:8000/docs](http://localhost:8000/docs) |
+| Estado de la API | [http://localhost:8000/health](http://localhost:8000/health) |
 
-## Verificación y pipelines
+Inicia sesión con `ADMIN_EMAIL` y `ADMIN_PASSWORD` del `.env` utilizado al
+inicializar la base. Si esa cuenta ya existía, repetir el bootstrap conserva su
+contraseña; puedes cambiarla desde el perfil.
 
-Los workflows ejecutan pruebas de backend, pruebas y compilación del frontend, e integración del sistema con SQL Server desde una base vacía. Se ejecutan en cada push, en pull requests a `main`/`develop` y manualmente desde GitHub Actions.
+Las rutas de negocio requieren `Authorization: Bearer <token>` y aplican permisos
+por rol. Por ejemplo, `GET /api/v1/mitigation-plans` devuelve todos los planes con
+los títulos de sus riesgos y los nombres de sus responsables.
 
-Para las pruebas del frontend, desde `frontend`:
+### Operación habitual
+
+```sh
+docker compose ps
+docker compose logs -f backend
+```
+
+Para detener el entorno conservando los datos de SQL Server:
+
+```sh
+docker compose down
+```
+
+SQL Server guarda los datos en el volumen `riskops_sqlserver_data`. Añadir
+`--volumes` a `down` elimina ese volumen y sus datos.
+
+El frontend compilado usa Nginx para servir React, resolver la navegación directa
+a sus rutas y reenviar `/api/` al backend. `REACT_APP_API_URL` se aplica durante la
+compilación; si la cambias, reconstruye el frontend:
+
+```sh
+docker compose up -d --build frontend
+```
+
+Si esa variable contiene solo un origen, como `http://localhost:8000`, el cliente
+completa `/api/v1`. Las rutas explícitas, como `/api/v1` o un prefijo de un proxy,
+se conservan.
+
+## Desarrollo local
+
+Para ejecutar el código fuera de los contenedores, usa Python 3.12, Node.js 22,
+SQL Server y ODBC Driver 18 for SQL Server. Son las versiones de Python y Node.js
+utilizadas por las imágenes y los workflows del proyecto.
+
+Puedes mantener SQL Server en Docker después de preparar el `.env` de la raíz:
+
+```sh
+docker compose up -d sqlserver
+```
+
+### Backend
+
+Desde la raíz, en PowerShell, copia el ejemplo si todavía no existe:
+
+```powershell
+Copy-Item backend/.env.example backend/.env
+```
+
+En `backend/.env`, configura `DB_HOST=localhost`, `DB_PORT=1433` y
+`DB_PASSWORD` con el mismo valor de `MSSQL_SA_PASSWORD` usado por SQL Server.
+Ajusta también `DB_NAME` y `DB_USER` a esa instancia, y configura los secretos,
+`ADMIN_*` y `CORS_ORIGINS`. Mantén `AUTO_CREATE_TABLES=false`.
+
+La ejecución local lee `backend/.env` cuando se inicia desde `backend`; el
+`.env` de la raíz configura Docker Compose.
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m app.database.bootstrap
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+
+En Linux o macOS, copia el ejemplo con `cp` y crea el entorno virtual con
+`python3 -m venv .venv`. Utiliza `.venv/bin/python` para instalar las dependencias,
+inicializar la base y ejecutar la API.
+
+### Frontend
+
+En otra terminal, desde la raíz, copia el ejemplo si todavía no existe:
+
+```powershell
+Copy-Item frontend/.env.example frontend/.env
+cd frontend
+npm ci
+npm start
+```
+
+En Linux o macOS, sustituye `Copy-Item` por `cp`. El ejemplo del frontend utiliza
+`REACT_APP_API_URL=http://localhost:8000/api/v1` para comunicarse directamente
+con la API local. Reinicia `npm start` si cambias esa configuración.
+
+## Pruebas y validación
+
+### Backend
+
+Desde `backend`, con el entorno virtual anterior:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+En Linux o macOS, usa `.venv/bin/python -m pytest -q`. Las pruebas emplean SQLite
+en memoria y datos independientes; no requieren una instancia de SQL Server.
+También puedes ejecutarlas en Docker siguiendo las
+[instrucciones de pruebas aisladas](backend/README.md#pruebas-aisladas).
+
+### Frontend
+
+Desde `frontend`:
 
 ```sh
 npm ci
@@ -57,14 +219,18 @@ npm test -- --watchAll=false --runInBand
 npm run build
 ```
 
-La comprobación integrada usa contenedores separados, SQL Server sin el volumen de la aplicación y los puertos locales 13000/18000:
+### Integración y navegador
+
+Desde la raíz, inicia el entorno desechable. Usa contenedores separados, sin el
+volumen de la aplicación, y los puertos locales 13000 y 18000:
 
 ```sh
-docker compose -p riskops-ci -f docker-compose.test.yml up --build -d --wait
+docker compose -p riskops-ci -f docker-compose.test.yml up --build -d --wait --wait-timeout 180
 docker compose -p riskops-ci -f docker-compose.test.yml exec -T backend python -m app.database.bootstrap
 ```
 
-En PowerShell, ejecuta los flujos sobre esos datos desechables:
+Los scripts requieren Node.js 22; la prueba de navegador también requiere Chrome.
+En PowerShell:
 
 ```powershell
 $env:SMOKE_ALLOW_WRITES = 'true'
@@ -73,12 +239,43 @@ $env:CHROME_BIN = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
 node scripts/smoke-browser.cjs
 ```
 
-En Linux, usa `SMOKE_ALLOW_WRITES=true node scripts/smoke-system.cjs` y `SMOKE_ALLOW_WRITES=true node scripts/smoke-browser.cjs`; Chrome debe estar instalado como `google-chrome`, o indicado con `CHROME_BIN`.
+Ajusta `CHROME_BIN` a la ubicación de Chrome en tu equipo. En Linux:
 
-Al terminar, elimina únicamente el entorno de pruebas:
+```sh
+SMOKE_ALLOW_WRITES=true node scripts/smoke-system.cjs
+SMOKE_ALLOW_WRITES=true node scripts/smoke-browser.cjs
+```
+
+En Linux, el navegador se busca como `google-chrome`; puedes indicar otro
+ejecutable mediante `CHROME_BIN`. Los scripts crean y eliminan datos de prueba y
+restringen las escrituras a la API local del puerto 18000.
+
+Al terminar, elimina el entorno de pruebas:
 
 ```sh
 docker compose -p riskops-ci -f docker-compose.test.yml down --volumes --remove-orphans
 ```
 
-Consulta [el alcance de las comprobaciones y el mantenimiento de dependencias](docs/validation.md).
+GitHub Actions ejecuta las pruebas del backend, las pruebas y compilación del
+frontend, y la integración con SQL Server desde una base vacía. Los workflows se
+ejecutan en cada push, en pull requests a `main` o `develop` y de forma manual.
+Consulta el [alcance de las comprobaciones y el mantenimiento de dependencias](docs/validation.md).
+
+## Estructura y documentación
+
+```text
+backend/                 API, modelos, migraciones, datos iniciales y pruebas
+frontend/                Interfaz React, configuración de Nginx y pruebas
+docs/                    Arquitectura, validación y guías de contribución
+scripts/                 Comprobaciones de integración y navegador
+.github/workflows/       Pipelines de GitHub Actions
+docker-compose.yml       Entorno de la aplicación con SQL Server persistente
+docker-compose.test.yml  Entorno desechable de integración
+```
+
+- [Backend: inicialización, permisos y contratos de la API](backend/README.md)
+- [Arquitectura](docs/architecture/overview.md)
+- [Modelo de datos](docs/diagrams/er-diagram.md)
+- [Validación del sistema](docs/validation.md)
+- [Flujo de trabajo con Git](docs/git-workflow.md)
+- [Convención de commits](docs/commit-convention.md)
