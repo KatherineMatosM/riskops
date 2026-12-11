@@ -1,4 +1,4 @@
-# RiskOps — Sistema de evaluación y gestión de riesgos operacionales
+# RiskOps - Sistema de evaluación y gestión de riesgos operacionales
 
 Aplicación web para registrar, evaluar, priorizar y dar seguimiento a los riesgos
 operacionales de una organización, desde su identificación hasta sus planes de
