@@ -25,6 +25,51 @@ mitigación.
   perfil con cambio de contraseña. Los roles son `ADMIN`, `RISK_MANAGER`,
   `ANALYST` y `VIEWER`.
 
+## Capturas del sistema
+
+Capturas reales de la aplicación con datos ficticios de demostración.
+
+### Dashboard
+
+Indicadores y gráficas para consultar la exposición al riesgo y el avance de los planes.
+
+![Dashboard de RiskOps con indicadores, distribución de riesgos y estado de mitigaciones](docs/images/dashboard.png)
+
+<details>
+<summary>Ver riesgos, matriz, mitigaciones, análisis y reportes</summary>
+
+### Registro de riesgos
+
+Búsqueda, filtros y seguimiento del estado, nivel y puntuación de cada riesgo.
+
+![Registro de riesgos con filtros, niveles de exposición y acciones de gestión](docs/images/riesgos.png)
+
+### Matriz de riesgo
+
+Distribución de los riesgos según su probabilidad e impacto en una matriz de 5 × 5.
+
+![Matriz de riesgo con los registros distribuidos por probabilidad e impacto](docs/images/matriz-riesgos.png)
+
+### Mitigaciones
+
+Planes con responsables, progreso, fechas límite y alertas de vencimiento.
+
+![Planes de mitigación con responsables, estados, barras de progreso y vencimientos](docs/images/mitigaciones.png)
+
+### Análisis inteligente
+
+Recomendaciones, categorías destacadas y planes atrasados que requieren seguimiento.
+
+![Análisis de riesgos con recomendaciones, clasificación por categoría y mitigaciones atrasadas](docs/images/analisis.png)
+
+### Reportes
+
+Reportes generados de riesgos, mitigaciones y riesgos críticos, con descarga en TXT.
+
+![Reportes de riesgos, mitigaciones y riesgos críticos con botones para descargar archivos TXT](docs/images/reportes.png)
+
+</details>
+
 ## Tecnologías
 
 | Capa | Tecnologías |
